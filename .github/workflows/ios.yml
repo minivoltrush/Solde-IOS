@@ -33,6 +33,12 @@ jobs:
         run: |
           (cd build/adapte && node test/run.js | tail -1 | tee /dev/stderr | grep -q ' 0 échecs')
           node test/miroir.js
+      - name: Types de l'app et des widgets
+        run: |
+          # quelques secondes, avant l'installation de XcodeGen : toutes les erreurs de types d'un coup
+          V() { xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-ios17.0-simulator" -module-name "$1" "${@:2}" 2>&1 | grep -E "error:" | sort -u; }
+          E1=$(V Solde ios/Commun/*.swift ios/Solde/*.swift || true); E2=$(V SoldeWidgets -application-extension ios/Commun/*.swift ios/Widgets/*.swift || true)
+          printf '%s\n%s\n' "$E1" "$E2"; [ -z "$E1$E2" ]
       - name: Projet Xcode
         run: |
           brew install --quiet xcodegen

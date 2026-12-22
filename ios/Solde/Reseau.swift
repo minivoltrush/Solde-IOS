@@ -7,7 +7,9 @@ final class Reseau: NSObject, URLSessionTaskDelegate {
   static let permis = ["https://query1.finance.yahoo.com/", "https://query2.finance.yahoo.com/", "https://api.github.com/repos/minivoltrush/", "https://api.frankfurter.dev/", "https://api.openfigi.com/", "https://bdm.insee.fr/"]
   static func permise(_ u: String) -> Bool { permis.contains { u.hasPrefix($0) } }
 
-  private lazy var cours = session(12, 25), claude = session(170, 175), images = URLSession(configuration: .ephemeral)
+  private lazy var cours: URLSession = self.session(12, 25)
+  private lazy var claude: URLSession = self.session(170, 175)
+  private let images = URLSession(configuration: .ephemeral)
   private func session(_ t: TimeInterval, _ total: TimeInterval) -> URLSession {
     let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = t; c.timeoutIntervalForResource = total; c.httpCookieStorage = nil; c.urlCache = nil
     return URLSession(configuration: c, delegate: self, delegateQueue: nil)
