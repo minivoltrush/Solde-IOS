@@ -20,20 +20,24 @@ struct Source: TimelineProvider {
 
 /* ---------- widgets réglables : quel titre, quel compte ---------- */
 struct TitreChoisi: AppEntity {
-  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Titre"; static let defaultQuery = R()
-  let id: String, nom: String; var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(nom)") }
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Titre"; static let defaultQuery = RequeteTitre()
+  let id: String
+  let nom: String
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(nom)") }
   static func tous() -> [TitreChoisi] { (Resume.lire()?.lines ?? []).map { TitreChoisi(id: $0.id, nom: $0.name) } }
-  struct R: EntityQuery {
+  struct RequeteTitre: EntityQuery {
     func entities(for i: [String]) async throws -> [TitreChoisi] { tous().filter { i.contains($0.id) } }
     func suggestedEntities() async throws -> [TitreChoisi] { tous() }
     func defaultResult() async -> TitreChoisi? { tous().first }
   }
 }
 struct CompteChoisi: AppEntity {
-  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Compte"; static let defaultQuery = R()
-  let id: String, nom: String; var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(nom)") }
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Compte"; static let defaultQuery = RequeteCompte()
+  let id: String
+  let nom: String
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(nom)") }
   static func tous() -> [CompteChoisi] { (Resume.lire()?.accts ?? []).map { CompteChoisi(id: $0.id, nom: $0.name) } }
-  struct R: EntityQuery {
+  struct RequeteCompte: EntityQuery {
     func entities(for i: [String]) async throws -> [CompteChoisi] { tous().filter { i.contains($0.id) } }
     func suggestedEntities() async throws -> [CompteChoisi] { tous() }
     func defaultResult() async -> CompteChoisi? { tous().first }

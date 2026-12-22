@@ -7,7 +7,8 @@ import Foundation
 struct CompteBancaire: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "Compte"
   static let defaultQuery = Requete()
-  let id: String, nom: String
+  let id: String
+  let nom: String
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(nom)") }
   struct Requete: EntityQuery {
     func entities(for ids: [String]) async throws -> [CompteBancaire] { Groupe.banques().filter { ids.contains($0.id) }.map { CompteBancaire(id: $0.id, nom: $0.nom) } }
