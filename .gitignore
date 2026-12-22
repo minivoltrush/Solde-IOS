@@ -1,0 +1,11 @@
+.DS_Store
+build/
+DerivedData/
+*.xcodeproj
+*.ipa
+*.p12
+*.p8
+*.mobileprovision
+*.cer
+captures/
+__pycache__/

@@ -1,0 +1,85 @@
+name: iPhone
+# À chaque push sur main : tests, compilation pour le simulateur (captures), puis Solde.ipa non signé, publié dans la release « latest ».
+# Aucun secret : l'app est signée par la personne qui l'installe, avec son compte Apple (README).
+# Aucun déclenchement par pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compiler:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: L'interface de l'iPhone correspond au code repris
+        run: |
+          python3 outils/adapter.py --garder
+          git diff --exit-code -- ios/Solde/web project.yml
+      - name: Calculs et miroir vers le PC
+        run: |
+          (cd build/adapte && node test/run.js | tail -1 | tee /dev/stderr | grep -q ' 0 échecs')
+          node test/miroir.js
+      - name: Projet Xcode
+        run: |
+          brew install --quiet xcodegen
+          xcodegen --quiet
+          xcodebuild -version
+      - name: Tests dans le simulateur
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; D=json.load(sys.stdin)['devices']; print([d['udid'] for k in sorted(D) if 'iOS' in k for d in D[k] if d['name'].startswith('iPhone') and 'SE' not in d['name']][-1])")
+          xcodebuild test -project Solde.xcodeproj -scheme Solde -destination "id=$ID" -derivedDataPath build/dd -resultBundlePath build/tests.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES 2>&1 | tee build/tests.log | grep -E "error:|warning: .*(deprecated|never)|Test Case.*(passed|failed)|\*\* TEST" 
+      - name: Captures
+        if: always()
+        run: |
+          mkdir -p captures && [ -d build/tests.xcresult ] && xcrun xcresulttool export attachments --path build/tests.xcresult --output-path captures || true
+          grep -E "error:|failed" build/tests.log | head -40 > captures/erreurs.txt || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: captures
+          path: captures
+      - name: Solde.ipa, non signé
+        run: |
+          set -o pipefail
+          xcodebuild build -project Solde.xcodeproj -scheme Solde -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ipa CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/ipa.log | grep -E "error:|\*\* BUILD"
+          A=build/ipa/Build/Products/Release-iphoneos/Solde.app
+          # droits lus par SideStore, AltStore et Xcode au moment de signer (App Group commun à l'app et aux widgets)
+          codesign -f -s - --entitlements build/SoldeWidgets.entitlements "$A/PlugIns/SoldeWidgets.appex"
+          codesign -f -s - --entitlements build/Solde.entitlements "$A"
+          mkdir -p build/Payload && cp -R "$A" build/Payload/ && (cd build && zip -qry ../Solde.ipa Payload)
+          ls -l Solde.ipa
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: solde-ipa
+          path: Solde.ipa
+  publier:
+    needs: compiler
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Publier dans la release « latest »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name solde-ipa
+          V=$(head -1 solde/VERSION)
+          python3 outils/source.py "$V" Solde.ipa > source.json
+          { python3 outils/source.py --notes; printf '\n---\nSHA-256 : `%s`\n\nInstallation : voir le README.\n' "$(sha256sum Solde.ipa | cut -d' ' -f1)"; } > notes.md
+          gh release delete latest --repo "$REPO" --yes --cleanup-tag || true
+          gh release create latest Solde.ipa source.json --repo "$REPO" --target "$SHA" --title "Solde $V" --notes-file notes.md
