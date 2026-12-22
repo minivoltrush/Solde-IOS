@@ -2,7 +2,12 @@
 import XCTest
 
 final class Parcours: XCTestCase {
-  private var etat: String { try! Data(contentsOf: Bundle(for: Parcours.self).url(forResource: "etat", withExtension: "json")!).base64EncodedString() }
+  /* l'état fixe, sans la fiche « Votre année » : de fin décembre à janvier, elle couvrirait la barre du bas */
+  private var etat: String {
+    var s = try! JSONSerialization.jsonObject(with: Data(contentsOf: Bundle(for: Parcours.self).url(forResource: "etat", withExtension: "json")!)) as! [String: Any]
+    s["yrSeen"] = 9999
+    return try! JSONSerialization.data(withJSONObject: s).base64EncodedString()
+  }
   private func voir(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "app-" + n; a.lifetime = .keepAlways; add(a) }
   override func setUp() {
     continueAfterFailure = false
@@ -21,7 +26,11 @@ final class Parcours: XCTestCase {
   }
   func testLienDuWidget() {
     let a = XCUIApplication(); a.launchEnvironment["SOLDE_ETAT"] = etat; a.launch(); XCTAssertTrue(a.webViews.buttons["Épargne"].waitForExistence(timeout: 30))
-    a.open(URL(string: "solde://action/update")!); sleep(3); voir("mise-a-jour")
-    let c = a.webViews.textFields.firstMatch; XCTAssertTrue(c.waitForExistence(timeout: 10), "la feuille Mettre à jour"); c.tap(); sleep(2); voir("clavier")
+    a.open(URL(string: "solde://action/update")!)
+    /* iOS peut demander « Ouvrir dans Solde ? » avant de livrer le lien */
+    let demande = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN %@", ["Ouvrir", "Open"])).firstMatch
+    if demande.waitForExistence(timeout: 5) { demande.tap() }
+    let c = a.webViews.textFields.firstMatch; let la = c.waitForExistence(timeout: 30); voir("mise-a-jour")
+    XCTAssertTrue(la, "la feuille Mettre à jour"); c.tap(); sleep(2); voir("clavier")
   }
 }

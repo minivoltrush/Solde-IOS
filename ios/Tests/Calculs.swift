@@ -49,7 +49,7 @@ final class Calculs: XCTestCase {
   func testCoursPosesSurLeResume() throws {
     let j = #"{"hide":false,"lines":[{"id":"X","name":"X","qty":2,"price":10,"prev":9,"cur":"USD","fx":0.9,"ve":18,"ce":10,"series":[1,2],"t":1}],"accts":[{"id":"i:a","name":"PEA","kind":"bourse","v":1,"b":null,"fixed":5,"lines":[{"id":"X","qty":2}],"extra":""}],"inconnu":[1]}"#
     let r = try JSONDecoder().decode(Resume.self, from: Data(j.utf8)).avec(["X": Cours(price: 20, prev: 10, series: [1, 20], t: 2), "USDEUR=X": Cours(price: 0.5, prev: 1, series: [], t: 2)])
-    XCTAssertEqual(r.lines?[0].ve, 20); XCTAssertEqual(r.accts?[0].v, 2500)
+    XCTAssertEqual(r.lines?[0].ve, 20); XCTAssertEqual(r.accts?[0].v, 2005)  /* fixe en centimes : 5 + 2 × 20 × 0,5 € */
   }
   func testActions() {
     XCTAssertEqual(Action.de(URL(string: "solde://action/update")!), "update"); XCTAssertEqual(Action.de(Action.adresse("line:CW8.PA")), "line:CW8.PA"); XCTAssertEqual(Action.de(Action.adresse("line:^FCHI")), "line:^FCHI")
