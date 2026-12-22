@@ -6,14 +6,20 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Machine (les Mac Intel sont un autre parc, utile quand les Mac arm64 manquent)
+        type: choice
+        options: [macos-26, macos-15-intel]
+        default: macos-26
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.mac || 'macos-26' }}
   cancel-in-progress: true
 jobs:
   compiler:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
